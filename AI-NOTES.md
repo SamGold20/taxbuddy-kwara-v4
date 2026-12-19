@@ -3,9 +3,9 @@
 ## Agents and tools
 
 - Claude (claude.ai chat): first version, research, tests, audit of version 3.
-- ChatGPT Plus: further development of version 3. [Add details.]
+- ChatGPT Plus: further development of version 3. including responsive UI design, accessibility features, animated illustrations, invoice-style record keeping, chatbot integration, research for 46 FAQs, and desktop and mobile functionality testing.
 - OpenAI API: optional online chat in the local server only.
-- [Add Cline or any other tool you used.]
+
 
 ## Log
 
@@ -19,6 +19,6 @@
 
 ## Fill in by hand
 
-- [ ] The time you started building at the venue
-- [ ] Which parts ChatGPT wrote, and what you asked it
-- [ ] Bugs you found yourself and how you fixed them
+- [12:43:07] The time you started building at the venue
+- [Asked ChatGPT to improve the interface, accessibility, responsive navigation, animated illustrations, invoice-style records, tax FAQs and chatbot integration. It wrote the corresponding HTML, CSS, JavaScript and optional Python backend.] Which parts ChatGPT wrote, and what you asked it
+- [I identified incorrect default dark mode, hidden navigation, oversized institution logos and missing button hover highlights. I instructed ChatGPT to correct these issues, enforce light mode by default, keep navigation visible, resize and centre the logos, and add interactive button highlights.] Bugs you found yourself and how you fixed them
