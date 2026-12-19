@@ -1,7 +1,12 @@
 
 const CFG={strict:50e6,limit:100e6,assets:250e6,vat:100e6,bands:[[8e5,0],[2.2e6,.15],[9e6,.18],[13e6,.21],[25e6,.23],[Infinity,.25]]};
 const N=v=>"₦"+Math.round(v).toLocaleString("en-US");
-const num=s=>{const c=String(s).replace(/[,\s₦]/g,"");return c!==""&&/^\d+(\.\d+)?$/.test(c)?Number(c):NaN};
+function num(value){
+ const raw=String(value).trim().replace(/^₦\s*/,"");
+ if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw))return NaN;
+ const n=Number(raw.replaceAll(",",""));
+ return Number.isFinite(n)&&n<=Number.MAX_SAFE_INTEGER?n:NaN;
+}
 const $=id=>document.getElementById(id);
 const relief=r=>Math.min(Math.max(0,r||0)*.2,5e5);
 const taxable=(p,r)=>Math.max(0,p-relief(r));
@@ -16,24 +21,31 @@ function vatNote(i){
 }
 function assess(i){
 if(i.type==="company"){let cls,why;
-if(i.prof){cls="notsmall";why="A business that provides professional services cannot be classified as a small company, whatever its turnover."}
-else if(i.assets>CFG.assets){cls="notsmall";why="Fixed assets are above ₦250 million."}
-else if(i.turnover<=CFG.strict){cls="small";why="Within the small company limits of ₦50 million in sales and ₦250 million in fixed assets."}
-else if(i.turnover<=CFG.limit){cls="uncertain";why="Your sales are between ₦50 million and ₦100 million. The Nigeria Tax Act (section 202) sets the small company limit at ₦50 million, while the Administration Act (section 147) uses ₦100 million for small businesses. Both outcomes are shown."}
-else{cls="notsmall";why="Turnover is above ₦100 million."}
-return{cls,why,cit:isNaN(i.profit)?null:Math.round(i.profit*.3)}}
+// Company income tax and the VAT relief test use different definitions.
+if(i.assets>CFG.assets){cls="notsmall";why="Fixed assets exceed ₦250 million under both published definitions."}
+else if(i.turnover>CFG.limit){cls="notsmall";why="Annual turnover exceeds both published limits."}
+else if(i.prof||i.turnover>CFG.strict){
+ cls="uncertain";
+ why="The LIRS-hosted Nigeria Tax Act uses a ₦50 million limit and excludes professional services. The National Assembly copy uses ₦100 million without that exclusion in its small-company definition. Your answers lead to different results under those texts.";
+}else{cls="small";why="Your figures meet both published size tests. Confirm eligibility with NRS before filing."}
+return {cls,why,cit:cls==="small"?0:isNaN(i.profit)?null:Math.round(i.profit*.3)}}
 const rl=relief(i.rent),tb=taxable(i.profit,i.rent);return{cls:"pit",tax:pit(tb),pres:pres(i.turnover),relief:rl,taxable:tb}}
 function bandRows(p){let l=Math.max(0,p),lo=0,h="";for(const[w,r]of CFG.bands){const x=Math.min(l,w),hi=w===Infinity?"and above":N(lo+w);
 if(x>0)h+=`<tr><td>${N(lo)} to ${hi}</td><td class="n">${N(x)}</td><td class="n">${r*100}%</td><td class="n">${N(x*r)}</td></tr>`;l-=x;lo+=w;if(l<=0)break}
 return`<div class="scroll"><table><thead><tr><th>Band</th><th class="n">Your profit in band</th><th class="n">Rate</th><th class="n">Tax</th></tr></thead><tbody>${h}</tbody></table></div>`}
 function datesFor(i){return i.type==="company"?[["Company income tax return","Within 6 months after your year end","e.g. 30 June 2027 for a 31 December year end"]]:[["Personal annual return","31 March 2027","Filed with your State Internal Revenue Service"]]}
-function sheet(i,r){const rows=i.type==="company"?[["Total turnover",N(i.turnover)],["Total fixed assets",N(i.assets)],["Profit for the year",isNaN(i.profit)?"Not entered":N(i.profit)],["Company income tax",r.cls==="small"?"₦0":r.cls==="uncertain"?"₦0 or "+(r.cit===null?"30% of profit":N(r.cit)):(r.cit===null?"30% of profit":N(r.cit))]]:[["Total turnover (sales)",N(i.turnover)],["Profit for the year",N(i.profit)],["Rent relief",N(r.relief)],["Taxable income",N(r.taxable)],["Income tax due",N(r.tax)]];
-return`<h3>Your return worksheet</h3><p class="note">Planning figures only. Verify actual taxable profit, other income, deductions and credits before filing.</p><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn ghost" type="button" id="cp" data-t="${rows.map(([a,b])=>a+": "+b).join("\n")}">Copy these figures</button></div>`}
+function sheet(i,r){const rows=i.type==="company"?[["Total turnover",N(i.turnover)],["Total fixed assets",N(i.assets)],["Profit for the year",isNaN(i.profit)?"Not entered":N(i.profit)],["Company income tax",r.cls==="small"?"₦0":r.cls==="uncertain"?"₦0 or "+(r.cit===null?"30% of taxable profit":N(r.cit)):(r.cit===null?"30% of taxable profit":N(r.cit))]]:[["Total turnover (sales)",N(i.turnover)],["Profit for the year",N(i.profit)],["Rent relief",N(r.relief)],["Taxable income",N(r.taxable)],["Estimated income tax",N(r.tax)]];
+return`<h3>Estimated figures</h3><p class="note">Planning figures only. Verify actual taxable profit, other income, deductions and credits before filing.</p><dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")}</dl><div class="row"><button class="btn ghost" type="button" id="cp" data-t="${rows.map(([a,b])=>a+": "+b).join("\n")}">Copy these figures</button></div>`}
 function render(i,r){let tag,st="",head,body="",steps;
 if(i.type==="company"){
 if(r.cls==="small"){tag="Small company";head="0% company income tax"}
-else if(r.cls==="uncertain"){tag="Two possible outcomes";st="warn";head="0% or 30% company income tax";body=(r.cit===null?"":`<dl><dt>If the ₦100 million limit applies</dt><dd>₦0</dd><dt>If the ₦50 million limit applies</dt><dd>${N(r.cit)}</dd></dl>`)+"<p><b>Our advice:</b> plan as if 30% applies until NRS confirms which limit applies to you. If you qualify for 0%, you keep the difference.</p>"}
-else{tag="Not a small company";st="bad";head="30% company income tax";if(r.cit!==null)body=`<dl><dt>Tax on your profit</dt><dd>${N(r.cit)}</dd></dl>`}
+else if(r.cls==="uncertain"){
+ tag="Confirm with NRS";st="warn";head="Two possible company tax estimates";
+ body=(r.cit===null?"<p>Possible rates are 0% or 30% of taxable profit.</p>":
+ `<dl><dt>National Assembly copy</dt><dd>₦0</dd><dt>LIRS-hosted copy</dt><dd>${N(r.cit)}</dd></dl>`)+
+ "<p>These are alternative illustrations. Ask NRS which rule applies before filing. VAT is assessed separately.</p>"
+}
+else{tag="Not a small company";st="bad";head="30% company income tax";if(r.cit!==null)body=`<dl><dt>Illustration if your profit is fully taxable</dt><dd>${N(r.cit)}</dd></dl>`}
 steps=["Get a Tax ID if you do not have one: <a class=\"go\" href=\"#taxid\">how to get it</a>.","Keep proper accounts for the year.","File within 6 months after year end. For the first return, use the earlier of that date and 18 months after incorporation.","If you employ staff, file the employer’s annual return by 31 January 2027.","Other levies, such as a development levy for companies that are not small, may also apply."]}
 else{tag="Personal income tax";const t=r.tax;head=t===0?"Estimated personal tax of ₦0":N(t)+" a year";
 body=`<p>A business name is taxed as the owner’s personal income. That is about ${N(t/12)} a month to set aside.</p>${r.relief>0?`<p>Rent relief of <b>${N(r.relief)}</b> was deducted from your profit, so tax is worked out on <b>${N(r.taxable)}</b>.</p>`:""}${bandRows(r.taxable)}
@@ -44,12 +56,19 @@ $("out").hidden=false;
 $("out").innerHTML=`<div class="slip ${st}"><span class="tag ${st}">${tag}</span><div class="big">${head}</div>${r.why?`<p>${r.why}</p>`:""}${body}
 ${sheet(i,r)}<dl><dt>VAT</dt><dd>${vatNote(i)}</dd></dl><h3>Your to-do list</h3><ul>${steps.map(s=>`<li>${s}</li>`).join("")}</ul>
 <div class="row"><a class="btn alt" href="#guide">See my deadlines</a><a class="btn ghost" href="#records">Open my records</a></div>
-<p class="note">A guide, not tax advice. Rates and limits follow the 2025 tax laws as reported at the time of writing.</p></div>`;
+<p class="note">A guide, not tax advice. Confirm the applicable rules and taxable amounts before filing.</p></div>`;
+if(i.type==="company"){
+ const refs=$("out").querySelector(".note");
+ refs.append(document.createElement("br"));
+ addRefs(refs,i.assets===CFG.assets?"ALBN":"AL");
+}
 $("out").scrollIntoView({behavior:"smooth",block:"start"})}
 document.addEventListener("click",e=>{const b=e.target.closest("#cp");if(!b)return;const t=b.dataset.t;try{navigator.clipboard.writeText(t).then(()=>b.textContent="Copied",()=>b.textContent="Copy not allowed, select the figures above")}catch(x){b.textContent="Copy not allowed, select the figures above"}});
 const f=$("f"),rad=n=>(f.querySelector(`input[name=${n}]:checked`)||{}).value;
 function sync(){const t=rad("type");$("assetsBox").hidden=t!=="company";$("profitBox").hidden=!t;$("rentBox").hidden=t!=="sole";$("opt").textContent=t==="company"?"(optional)":""}
 f.addEventListener("change",sync);
+f.addEventListener("input",()=>{$("out").hidden=true});
+for(const id of ["cturn","cprofit","crent"])$(id).oninput=()=>{$("cout").hidden=true};
 f.addEventListener("submit",e=>{e.preventDefault();
 const i={type:rad("type"),prof:rad("prof")==="yes",turnover:num($("turnover").value),assets:rad("type")==="company"?num($("assets").value):NaN,profit:num($("profit").value),rent:$("rent").value.trim()===""?0:num($("rent").value)};
 const er={type:i.type?"":"Choose one option.",prof:rad("prof")?"":"Choose one option.",turnover:isNaN(i.turnover)?"Enter your yearly turnover as a number.":"",assets:i.type==="company"&&isNaN(i.assets)?"Enter fixed assets as a number. Use 0 if none.":"",profit:i.type==="sole"&&isNaN(i.profit)?"Enter your yearly profit as a number. Use 0 if none.":"",rent:i.type==="sole"&&isNaN(i.rent)?"Enter rent as a number, or leave it empty.":""};
@@ -57,7 +76,7 @@ for(const k in er)$("e-"+k).textContent=er[k];if(Object.values(er).some(Boolean)
 $("reset").addEventListener("click",()=>{$("out").hidden=true;setTimeout(sync,0);document.querySelectorAll(".err").forEach(e=>e.textContent="")});
 
 $("cgo").addEventListener("click",()=>{const p=num($("cprofit").value),t=num($("cturn").value),rr=$("crent").value.trim()===""?0:num($("crent").value);
-if(isNaN(p)||isNaN(rr)){$("e-calc").textContent="Enter profit (and rent, if any) as numbers.";return}$("e-calc").textContent="";const tb=taxable(p,rr),tax=pit(tb);
+if(isNaN(p)||isNaN(rr)||($("cturn").value.trim()&&isNaN(t))){$("e-calc").textContent="Enter valid numbers for profit and any turnover or rent provided.";return}$("e-calc").textContent="";const tb=taxable(p,rr),tax=pit(tb);
 $("cout").hidden=false;$("cout").innerHTML=`<h3>Your personal income tax</h3><div class="kpi"><div>Tax a year<b>${N(tax)}</b></div><div>Tax a month<b>${N(tax/12)}</b></div><div>Share of profit<b>${p?(tax/p*100).toFixed(1):0}%</b></div><div>Left after tax<b>${N(p-tax)}</b></div></div>${relief(rr)>0?`<p>Rent relief of <b>${N(relief(rr))}</b> is deducted first, so tax is worked out on <b>${N(tb)}</b>.</p>`:""}${bandRows(tb)}${isNaN(t)?"":`<p>If eligible under the presumptive rules, the flat 1% illustration on turnover of ${N(t)} would be <b>${t<=12e6?"₦0 (exempt)":N(pres(t))}</b>.</p>`}`});
 
 const DL=[["Employers’ annual return","31 January 2027",new Date(2027,0,31)],["Personal annual return (individuals and business names)","31 March 2027",new Date(2027,2,31)],["Company income tax return (31 December year end)","30 June 2027",new Date(2027,5,30)]];
@@ -65,7 +84,7 @@ $("cds").innerHTML=DL.map(([n,s,d])=>{const k=Math.ceil((d-new Date())/864e5);re
 $("mo").innerHTML=Array.from({length:13},(_,m)=>`<option value="${m}">${m===0?"Not late":m+" month"+(m>1?"s":"")}</option>`).join("");
 $("mo").addEventListener("change",e=>{const m=+e.target.value;$("pen").textContent=N(m===0?0:100000+50000*(m-1))});
 
-const CK=["Get my Tax ID","Gather my sales and cost records","Work out my tax","Complete my return with the worksheet figures","Pay any tax due and keep the receipt","File my return before the deadline"];let CS=[];try{CS=JSON.parse(localStorage.getItem("tb_chk")||"[]")}catch(e){}
+const CK=["Get my Tax ID","Gather my sales and cost records","Work out my tax","Verify taxable amounts before completing my return","Pay any tax due and keep the receipt","File my return before the deadline"];let CS=[];try{CS=JSON.parse(localStorage.getItem("tb_chk")||"[]")}catch(e){}
 function drawC(){$("chk").innerHTML=CK.map((t,n)=>`<label class="chk"><input type="checkbox" data-c="${n}"${CS.includes(n)?" checked":""}> ${t}</label>`).join("")}
 $("chk").addEventListener("change",e=>{const n=+e.target.dataset.c;CS=CS.filter(x=>x!==n);if(e.target.checked)CS.push(n);try{localStorage.setItem("tb_chk",JSON.stringify(CS))}catch(x){}});drawC();
 let L=[];try{L=JSON.parse(localStorage.getItem("tb_ledger")||"[]")}catch(e){}
@@ -121,12 +140,13 @@ function addL(k){
 newItem();
 $("addin").addEventListener("click",()=>addL("in"));$("addout").addEventListener("click",()=>addL("out"));
 $("rows").onclick=e=>{if(e.target.dataset.n!==undefined)commit(L.filter((_,i)=>i!==+e.target.dataset.n))};
-$("usecalc").addEventListener("click",()=>{const[t,p]=tot();$("cturn").value=t;$("cprofit").value=Math.max(0,p);location.hash="calc"});
-$("usecheck").addEventListener("click",()=>{const[t,p]=tot();$("turnover").value=t;$("profit").value=Math.max(0,p);location.hash="check"});
+$("usecalc").addEventListener("click",()=>{const[t,p]=tot();$("cturn").value=t;$("cprofit").value=Math.max(0,p);$("cout").hidden=true;location.hash="calc"});
+$("usecheck").addEventListener("click",()=>{const[t,p]=tot();$("turnover").value=t;$("profit").value=Math.max(0,p);$("out").hidden=true;location.hash="check"});
 drawL();
 
 // Sources shared by Learn and the built-in assistant. Codes can be combined.
 const references={
+ L:["Nigeria Tax Act • LIRS-hosted copy","https://lirs.gov.ng/assets/docs/Gazette%20-%20NIGERIA%20TAX%20ACT%2C%202025.pdf#page=126"],
  A:["Nigeria Tax Act • National Assembly","https://www.nass.gov.ng/documents/download/11249"],
  B:["Tax Administration Act • National Assembly","https://nass.gov.ng/documents/download/11250"],
  N:["Tax Administration Act • NRS","https://www.nrs.gov.ng/uploads/NIGERIA_TAX_ADMINISTRATION_ACT_2025_8c945071a7.pdf"],
@@ -169,12 +189,12 @@ const bank=[
 ["When should a sole trader in Kwara file for 2026?","For 2026 income, the normal personal filing deadline is 31 March 2027. A sole trader resident in Kwara generally files with KW-IRS. Gather your annual sales, expenses, other income and evidence of deductions before filing.","JK","guide",/filing|deadline|when.*(file|due|pay)|annual return|due date|how.*file|personal return|march/],
 ["I sell rice and bread. Do I add 7.5% VAT?","Qualifying basic foods such as rice and white or brown bread are zero-rated. For a VAT-registered shop the VAT on those items is ₦0. Check other goods individually. A cooked restaurant meal should not automatically be treated like uncooked rice.","A","trades",/rice|bread|basic food|zero rated|foodstuff/],
 ["I am a consultant. Does a small turnover exempt me from VAT?","Professional services are excluded from the small-business VAT exemption. Check registration and monthly reporting with NRS. Charge the standard rate on standard-rated services. For an incorporated practice, check company income tax separately. The VAT exclusion alone does not decide its income tax rate.","AB","check",/consult|architect|accountant|professional|lawyer|legal service/],
-["What if my fixed assets are exactly ₦250 million?","For company income tax, the Nigeria Tax Act says fixed assets must not exceed ₦250 million, so exactly ₦250 million can still qualify if turnover also does. For VAT, the Administration Act says fixed assets must be below ₦250 million, so the boundary is excluded. Ask NRS for confirmation before stopping VAT at that exact value.","ABN","check",/250 ?(m|million)|250000000|exactly.*asset/],
+["What if my fixed assets are exactly ₦250 million?","Both company income tax texts include the exact ₦250 million asset limit if other tests are met. For VAT the NRS text says below ₦250 million, but the Assembly text includes the boundary. Confirm VAT treatment with NRS.","ALBN","check",/250 ?(m|million)|250000000|exactly.*asset/],
 ["How do I calculate VAT on a ₦20,000 sale?","If you must charge VAT and the goods are standard-rated, ₦20,000 before VAT adds ₦1,500 at 7.5%, making ₦21,500. If ₦21,500 already includes VAT, the VAT portion is ₦21,500 × 7.5 ÷ 107.5. Do not add it twice.","A","calc",/calculate vat|vat.*(sale|inclusive|included|price|amount|how much|invoice)|how much vat|7\.5/],
 ["Do I need to charge VAT at my shop?","An ordinary non-professional business with annual turnover up to ₦100 million and fixed assets below ₦250 million generally qualifies for VAT relief unless it opts out. At exactly ₦250 million ask NRS. Outside relief, check the item first. The standard rate is 7.5%, but some supplies are exempt or zero-rated.","BNA","check",/vat|value added/],
 ["What counts as a fixed asset?","Think of a delivery van, shop equipment or a sewing machine kept for use. Fabric bought for resale is inventory. Keep purchase dates and invoices. Check with your tax office which value to report if equipment has depreciated.","A","check",/fixed asset|equipment|machinery|sewing machine/],
 ["Do small companies pay the development levy?","NRS guidance excludes small companies and non-resident companies from this levy. For an ordinary resident company in scope, 4% applies to assessable profits. For example, ₦5 million of assessable profit gives ₦200,000. This is separate from company income tax.","C","check",/development levy|4%/],
-["My Ltd sells ₦80 million with ₦20 million in assets. Am I small?","It depends on which limit applies. The Nigeria Tax Act (section 202) sets the company small limit at ₦50 million in sales, so at ₦80 million you would pay 30% on taxable profit. The Administration Act (section 147) uses ₦100 million for small businesses, which would give 0%. Until NRS confirms, plan as if 30% applies. Keep accounts and file annually either way. Professional services businesses are never small. The tax is charged on profit, not sales.","ACB","check",/small company|limited company|\bltd\b|company tax|company income|\bcit\b|corporate|incorporat|100m|100 million|50 million|80 million|company.*exempt/],
+["My Ltd sells ₦80 million with ₦20 million in assets. Am I small?","At ₦80 million in sales and ₦20 million in assets, an ordinary trading company meets the National Assembly copy’s ₦100 million test but exceeds the LIRS copy’s ₦50 million limit. The LIRS copy also excludes professional services. Ask NRS to confirm which text applies. Keep accounts and file annually. VAT uses a separate test.","ALC","check",/small compan|company tax|company income|corporate tax/],
 ["I registered a business name with CAC. Am I a company?","If you own a business name alone, you generally report the profit personally. An incorporated limited company files separately. Check whether your certificate says business name or limited company. A partnership needs separate guidance.","AB","check",/business name|cac|registered.*business|sole proprietor|business structure/],
 ["I share a flat. Can I claim all the rent?","Claim only your own eligible share. If you personally paid ₦600,000 of a ₦1.2 million rent bill, your potential relief is ₦120,000. Keep the agreement and evidence of your share.","J","calc",/share.*(flat|rent|house)|split.*rent|roommate/],
 ["Can I deduct shop rent, fuel and materials?","Separate costs used wholly and exclusively for the business from household spending. A tailor can document fabric used for orders and workshop rent. A driver can keep business fuel receipts. Large equipment may need capital allowances. Do not deduct the same cost twice.","A","records",/shop rent|rent.*shop|expense|deductible|fuel|cost of|materials|business cost|capital allowance|tailor|driver|keke/],
@@ -210,34 +230,76 @@ function builtIn(question){
  const asReply=([,answer,refs,route])=>[answer,"#"+route,document.querySelector('nav a[href="#'+route+'"]').textContent,refs];
  if(direct)return asReply(direct);
  if(/dark mode|light mode|text size|font/.test(q))return ["Use the moon to switch to dark mode and the sun to switch back. A fresh load starts in light mode. Use the arrows to resize text."];
- const amounts=[...q.matchAll(/\b(\d+(?:\.\d+)?)\s*(million|thousand|k|m|billion)?\b/g)].map(m=>Number(m[1])*({million:1e6,m:1e6,k:1000,thousand:1000,billion:1e9}[m[2]]||1));
- if(amounts.length===1&&amounts[0]>0&&amounts[0]<1e13){
+ // Match the user's situation before considering examples with fixed numbers.
+ const topic=prefix=>asReply(bank.find(row=>row[0].startsWith(prefix)));
+ const company=/\b(company|companies|ltd|limited|corporate|cit|incorporat\w*)\b/.test(q);
+ const sales=/\b(sales?|turnover|revenue|sell|sold|selling)\b/.test(q);
+ const filing=/\b(fil\w*|deadline|returns?|due|when)\b/.test(q);
+ const vat=/\bvat\b|value added/.test(q);
+ const professional=/consult|architect|accountant|professional|lawyer|legal service/.test(q);
+ if(/\bloss(es)?\b|lost money|no profit|didn t make.*profit/.test(q)){
+  return ["A trading loss is not a positive profit. If you are a sole trader with no other chargeable income, estimated personal income tax is ₦0. Keep records of the loss. Generally, you must still file an annual return. Check other income and VAT obligations separately.","#guide","Filing guide","AJB"]
+ }
+ if(filing&&!/late|penalt|missed|overdue|paye/.test(q)){
+  if(vat)return topic("When do I file a monthly VAT");
+  if(company&&/\b(new|newly|first|just|recently)\b|after (registration|incorporation)/.test(q))return topic("When is my first company");
+  if(company&&/deadline|when|due date|filing date/.test(q))return topic("My Ltd closes");
+ }
+ if(vat&&/rice|bread|basic food/.test(q))return topic("I sell rice");
+ if(vat&&professional)return topic("I am a consultant");
+ if(/^(what is|define|explain) (vat|value added tax)$/.test(q))return ["VAT means value added tax. Businesses that must charge it collect it on taxable supplies. The standard rate is 7.5%. Some supplies are zero-rated or exempt.","#learn","VAT questions","A"];
+ const amounts=[...q.replace(/\b(?:in |for |year )20(?:25|26|27)\b(?!\s*(?:m|k|million|thousand)\b)/g,"")
+  .matchAll(/\b(\d+(?:\.\d+)?)\s*(million|thousand|k|m|billion|bn)?\b/g)]
+  .map(m=>Number(m[1])*({million:1e6,m:1e6,k:1000,thousand:1000,billion:1e9,bn:1e9}[m[2]]||1));
+ const one=amounts.length===1&&Number.isFinite(amounts[0])&&amounts[0]>=0&&amounts[0]<1e13;
+ if(company&&!vat&&!/paye|loan|borrow|late|penalt|tax id|business name|development levy/.test(q)&&
+    (sales||/small|qualif|exempt|income tax|how much|tax rate|assets|profit/.test(q))){
+  const general="The LIRS-hosted Tax Act uses ₦50 million in annual sales and excludes professional services. The National Assembly copy uses ₦100 million. Both cap fixed assets at ₦250 million. Confirm disputed cases with NRS.";
+  let result="";
+  if(one&&sales&&!/asset|profit|monthly|per month|weekly|daily|less than|more than|below|above|under|over |between|up to/.test(q.replace(/turnover/g,"sales"))){
+   const amount=amounts[0];
+   result="At "+cash(amount)+" in annual sales, ";
+   if(amount>CFG.limit)result+="you exceed both published limits. The ordinary company rate is 30% of taxable profit. Sales alone do not tell us the amount due.";
+   else if(amount>CFG.strict||professional)result+="the two published definitions can give different results. "+general;
+   else result+="you meet both turnover tests. The 0% rate may apply if fixed assets do not exceed ₦250 million and you do not provide professional services. Confirm eligibility before filing.";
+  }else result=general+" Use Check my tax to enter sales, assets and professional status separately.";
+  return [result,"#check","Check my tax","ALC"]
+ }
+ if(!company&&!vat&&sales&&!/profit|presum|record|loan|borrow|payment|transfer|what is turnover|difference|\bpos\b|receipt/.test(q)&&
+    /tax|owe|exempt|how much|qualify/.test(q)){
+  return ["I need more than sales to estimate that. Is this a sole trade or a limited company? For a sole trader, start with profit after allowable costs and include other income. For a company, check annual sales, fixed assets and professional status.","#check","Check my tax","AB"]
+ }
+ if(!vat&&sales&&/profit/.test(q)&&amounts.length>1&&/tax|owe/.test(q))return ["Use the profit figure for a sole trader’s personal estimate. Enter turnover separately, and account for other income and reliefs. I cannot safely assign multiple amounts from this message.","#check","Check my tax","AJ"];
+ if(one&&amounts[0]>0){
   const n=amounts[0];
-  if(/rent/.test(q)&&!/advance|years|upfront|proof|document|evidence|receipt/.test(q)&&!/shop|office|shared|split|warehouse|business|flatmate|roommate|store|workshop/.test(q)&&n>=100){
+  if(!company&&/\brent\b/.test(q)&&!/advance|years|upfront|proof|document|evidence|receipt/.test(q)&&!/shop|office|shared|split|warehouse|business|flatmate|roommate|store|workshop/.test(q)&&n>=100){
    const annual=/month/.test(q)?12*n:n;
    return ["If "+cash(annual)+" is your own eligible rent for the year, your potential deduction is "+cash(relief(annual))+". That is 20% of rent paid, limited to ₦500,000. It reduces taxable income, not your tax bill naira for naira. Keep proof of payment.","#calc","Try rent relief","J"]
   }
-  if(/vat/.test(q)&&n>=100&&/price|sale|calculate|inclusive|included|how much|invoice|vat on|plus vat/.test(q)&&!/rice|bread|food|turnover|exempt|annual|assets/.test(q)){
+  if(vat&&n>=100&&/price|sale|calculate|inclusive|included|how much|invoice|vat on|plus vat/.test(q)&&!/rice|bread|food|turnover|exempt|annual|assets/.test(q)){
    const included=/inclusive|including|includes|included|already|with vat/.test(q);
    const tax=Math.round((included?n*7.5/107.5:n*.075)*100)/100;
    return ["For a standard-rated sale where you must charge VAT, "+cash(n)+(included?" already including VAT contains ":" before VAT attracts ")+cash(tax)+" in VAT at 7.5%. The total including VAT is "+cash(included?n:n+tax)+".","#learn","VAT questions","A"]
   }
-  if(/(taxable|chargeable) (personal )?income/.test(q)&&!/company|ltd|vat|sales|rent|loan|turnover|exempt|rate|threshold|deduct|band/.test(q)){
+  if(!company&&/\b(taxable|chargeable) (personal )?income/.test(q)&&!/company|ltd|vat|sales|rent|loan|turnover|exempt|rate|threshold|deduct|band/.test(q)){
    const annual=/month/.test(q)?12*n:n;
    return ["If your annual chargeable personal income after reliefs is "+cash(annual)+", the estimated personal tax is "+N(pit(annual))+" before tax credits. Only the portion above each threshold enters the next band.","#calc","See tax bands","AJ"]
   }
   if(/month/.test(q)&&/fil.*late|late.*fil|penalty|months? late/.test(q)&&Number.isInteger(n)&&n<=120)return ["For "+n+" month(s) of late filing the general estimate is "+N(100000+(n-1)*50000)+". Confirm the applicable return, any exemption and extensions before payment.","#guide","Filing guide","N"];
  }
- if(/(?:how much|pay tax|tax do i|owe tax)/.test(q)&&/sales|turnover|sell/.test(q)&&!/vat|presum|company|ltd|profit/.test(q))return ["I need more than sales to estimate that. Are you a sole trader or a limited company? For personal tax, work out profit after allowable costs and include other income. For a company, check turnover and fixed assets together.","#check","Check my tax","AB"];
+
  if(/what is tax$|what are taxes|why.*pay tax/.test(q))return ["A tax is a compulsory payment set by law. Income tax is based on taxable earnings. VAT relates to supplies of goods and services. Selling an item does not mean the whole price is your taxable profit.","#learn","Learn about tax","A"];
- if(/(how much|what.*tax|estimate|calculate)/.test(q)&&/profit/.test(q)&&amounts.length===1&&!/company|ltd|vat|turnover|sales|rent|loss|salary|loan/.test(q)){
+ if(!company&&/(how much|what.*tax|estimate|calculate)/.test(q)&&/profit/.test(q)&&amounts.length===1&&!/company|ltd|vat|turnover|sales|rent|loss|salary|loan/.test(q)){
   const annual=amounts[0]*(/month/.test(q)?12:1);
   if(Number.isFinite(annual)&&annual<1e13)return ["For a sole trader, if "+cash(annual)+" is your entire yearly chargeable income after deductions, estimated personal tax is "+N(pit(annual))+" before credits. Accounting profit may need adjustment. Include other income before relying on this estimate.","#calc","Check the calculation","AJ"]
  }
- if(/vat/.test(q)&&/professional|consult|lawyer|architect/.test(q))return asReply(bank.find(row=>row[0].startsWith("I am a consultant")));
- if(/vat/.test(q)&&/rice|bread|basic food/.test(q))return asReply(bank.find(row=>row[0].startsWith("I sell rice")));
+
+
  if(/presumptive.*(certificate|proof)|exemption sticker/.test(q))return asReply(bank.find(row=>row[0].startsWith("Can I get proof")));
  const matches=bank.filter(row=>row[4].test(q));
+ if(matches.length&&amounts.length&&/^(My Ltd sells|How much tax is due|My turnover is|How do I calculate VAT)/.test(matches[0][0])){
+  return ["I cannot reliably match these figures to your tax situation. Enter the amounts separately to avoid using a sample calculation.","#check","Check my tax","AB"]
+ }
  if(matches.length){
   let first=matches[0];
   if(/(?:shop|office|business|store|workshop) rent|rent.*(?:shop|workshop)/.test(q))first=bank.find(row=>row[0].startsWith("Can I deduct shop"));
@@ -248,7 +310,7 @@ function builtIn(question){
  if(/^(hi|hello|hey|help)\b/.test(q))return ["Hello! Try asking about shop expenses, salary and a side business, a loan, VAT or a missed filing.","#learn","Browse questions"];
  return ["I cannot confirm that from the built-in guide. Try a short question about Tax ID, PAYE, VAT, business costs or filing dates. For a specific assessment, ask the issuing authority.","#learn","Search the FAQ","K"]
 }
-const T=[["1. Company, ₦40m turnover, ₦20m assets",{type:"company",prof:false,turnover:40e6,assets:20e6,profit:NaN},{cls:"small"},"Small company, 0%"],["2. Company, ₦80m turnover",{type:"company",prof:false,turnover:80e6,assets:20e6,profit:NaN},{cls:"uncertain"},"Two outcomes: 0% or 30%"],["3. Company, ₦150m turnover",{type:"company",prof:false,turnover:150e6,assets:20e6,profit:NaN},{cls:"notsmall"},"Not small, 30%"],["4. Company, ₦300m assets",{type:"company",prof:false,turnover:40e6,assets:300e6,profit:NaN},{cls:"notsmall"},"Not small, 30%"],["5. Consulting company",{type:"company",prof:true,turnover:30e6,assets:5e6,profit:NaN},{cls:"notsmall"},"Not small: professional services"],["6. Sole trader, ₦700,000 profit",{type:"sole",prof:false,turnover:1.2e6,profit:7e5},{cls:"pit",tax:0},"₦0"],["7. Sole trader, ₦2m profit",{type:"sole",prof:false,turnover:3e6,profit:2e6},{cls:"pit",tax:18e4},"₦180,000"],["8. Sole trader, ₦6m profit",{type:"sole",prof:false,turnover:10e6,profit:6e6},{cls:"pit",tax:87e4},"₦870,000"],["9. ₦20m turnover, flat method",{type:"sole",prof:false,turnover:20e6,profit:5e6},{cls:"pit",pres:2e5},"₦200,000"],["10. ₦12m turnover, flat method",{type:"sole",prof:false,turnover:12e6,profit:4e6},{cls:"pit",pres:0},"₦0"],["11. Company, ₦40m turnover, ₦10m profit",{type:"company",prof:false,turnover:40e6,assets:20e6,profit:10e6},{cls:"small",cit:3e6},"Small; 30% would be ₦3,000,000"],["12. ₦6m profit, ₦1m rent",{type:"sole",prof:false,turnover:10e6,profit:6e6,rent:1e6},{cls:"pit",tax:834e3},"₦834,000 (relief ₦200,000)"],["13. ₦6m profit, ₦4m rent (relief capped)",{type:"sole",prof:false,turnover:10e6,profit:6e6,rent:4e6},{cls:"pit",tax:78e4},"₦780,000 (relief ₦500,000)"],["14. Company, exactly ₦50m turnover",{type:"company",prof:false,turnover:50e6,assets:20e6,profit:NaN},{cls:"small"},"Small company, 0%"],["15. Company, exactly ₦100m turnover",{type:"company",prof:false,turnover:100e6,assets:20e6,profit:NaN},{cls:"uncertain"},"Two outcomes: 0% or 30%"],["16. Company, ₦40m turnover, exactly ₦250m assets",{type:"company",prof:false,turnover:40e6,assets:250e6,profit:NaN},{cls:"small"},"Small company, 0%"],["17. Company, ₦80m turnover, ₦10m profit",{type:"company",prof:false,turnover:80e6,assets:20e6,profit:10e6},{cls:"uncertain",cit:3e6},"₦0 or ₦3,000,000"]];
+const T=[["1. Company, ₦40m turnover, ₦20m assets",{type:"company",prof:false,turnover:40e6,assets:20e6,profit:NaN},{cls:"small"},"Small company, 0%"],["2. Company, ₦80m turnover",{type:"company",prof:false,turnover:80e6,assets:20e6,profit:NaN},{cls:"uncertain"},"Two outcomes: 0% or 30%"],["3. Company, ₦150m turnover",{type:"company",prof:false,turnover:150e6,assets:20e6,profit:NaN},{cls:"notsmall"},"Not small, 30%"],["4. Company, ₦300m assets",{type:"company",prof:false,turnover:40e6,assets:300e6,profit:NaN},{cls:"notsmall"},"Not small, 30%"],["5. Consulting company",{type:"company",prof:true,turnover:30e6,assets:5e6,profit:NaN},{cls:"uncertain"},"Confirm professional status with NRS"],["6. Sole trader, ₦700,000 profit",{type:"sole",prof:false,turnover:1.2e6,profit:7e5},{cls:"pit",tax:0},"₦0"],["7. Sole trader, ₦2m profit",{type:"sole",prof:false,turnover:3e6,profit:2e6},{cls:"pit",tax:18e4},"₦180,000"],["8. Sole trader, ₦6m profit",{type:"sole",prof:false,turnover:10e6,profit:6e6},{cls:"pit",tax:87e4},"₦870,000"],["9. ₦20m turnover, flat method",{type:"sole",prof:false,turnover:20e6,profit:5e6},{cls:"pit",pres:2e5},"₦200,000"],["10. ₦12m turnover, flat method",{type:"sole",prof:false,turnover:12e6,profit:4e6},{cls:"pit",pres:0},"₦0"],["11. Company, ₦40m turnover, ₦10m profit",{type:"company",prof:false,turnover:40e6,assets:20e6,profit:10e6},{cls:"small",cit:0},"Small company, ₦0"],["12. ₦6m profit, ₦1m rent",{type:"sole",prof:false,turnover:10e6,profit:6e6,rent:1e6},{cls:"pit",tax:834e3},"₦834,000 (relief ₦200,000)"],["13. ₦6m profit, ₦4m rent (relief capped)",{type:"sole",prof:false,turnover:10e6,profit:6e6,rent:4e6},{cls:"pit",tax:78e4},"₦780,000 (relief ₦500,000)"],["14. Company, exactly ₦50m turnover",{type:"company",prof:false,turnover:50e6,assets:20e6,profit:NaN},{cls:"small"},"Small company, 0%"],["15. Company, exactly ₦100m turnover",{type:"company",prof:false,turnover:100e6,assets:20e6,profit:NaN},{cls:"uncertain"},"Two outcomes: 0% or 30%"],["16. Company, ₦40m turnover, exactly ₦250m assets",{type:"company",prof:false,turnover:40e6,assets:250e6,profit:NaN},{cls:"small"},"Small company, 0%"],["17. Company, ₦80m turnover, ₦10m profit",{type:"company",prof:false,turnover:80e6,assets:20e6,profit:10e6},{cls:"uncertain",cit:3e6},"₦0 or ₦3,000,000"]];
 let ok=0;T.forEach(([n,i,e,t])=>{const r=assess(i);const g=r.cls==="pit"?N(r.tax)+", flat "+N(r.pres):r.cls;
 const p=r.cls===e.cls&&(e.tax===undefined||r.tax===e.tax)&&(e.pres===undefined||r.pres===e.pres)&&(e.cit===undefined||r.cit===e.cit);if(p)ok++;
 $("tests").tBodies[0].insertAdjacentHTML("beforeend",`<tr><td>${n}</td><td>${t}</td><td>${g}</td><td class="${p?"pass":"fail"}">${p?"Pass":"Fail"}</td></tr>`)});
@@ -294,11 +356,11 @@ function bubble(text,mine=false){
  const p=document.createElement("p");p.textContent=text;if(mine)p.className="mine";$("messages").append(p);p.scrollIntoView({block:"nearest"});return p
 }
 function replyLink(p,url,label){
- const a=document.createElement("a");a.href=url;a.textContent=label;
+ const a=document.createElement("a");a.href=url;a.textContent=label;if(p.lastChild?.nodeName==="A")p.append(" · ");
  if(url.startsWith("https:")){a.target="_blank";a.rel="noopener noreferrer"}
  p.append(a)
 }
-if(/^https?:$/.test(location.protocol))fetch("/api/status").then(r=>r.json()).then(data=>{$("online").hidden=!data.enabled}).catch(()=>{});
+if(location.hostname==="127.0.0.1"&&location.port==="8765")fetch("/api/status").then(r=>r.json()).then(data=>{$("online").hidden=!data.enabled}).catch(()=>{});
 const historyAI=[];
 $("ai").onchange=()=>{$("mode").textContent=$("ai").checked?"Online AI · only online messages are shared":"Built-in guide · Answers from this prototype";historyAI.length=0};
 $("suggest").onclick=e=>{if(e.target.matches("button")){$("question").value=e.target.textContent;$("send").requestSubmit()}};

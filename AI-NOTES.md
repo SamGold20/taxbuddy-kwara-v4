@@ -1,24 +1,31 @@
-# AI notes
+# How I built and checked TaxBuddy Kwara
 
-## Agents and tools
+I recorded my venue start time as **12:43:07**. I chose to focus on small traders because a business owner can have substantial sales and still make very little profit.
 
-- Claude (claude.ai chat): first version, research, tests, audit of version 3.
-- ChatGPT Plus: further development of version 3. including responsive UI design, accessibility features, animated illustrations, invoice-style record keeping, chatbot integration, research for 46 FAQs, and desktop and mobile functionality testing.
-- OpenAI API: optional online chat in the local server only.
+## Tools and instructions
 
+- **Claude** helped build the first question flow, rules engine, landing page and tests. I asked it to research tax guidance and audit version 3.
+- **ChatGPT Plus** wrote and revised HTML, CSS, JavaScript and the optional Python server. I requested clearer navigation, accessible themes, itemised records and practical tax answers. After the audit, I asked it to correct errors without expanding the feature set.
+- **OpenAI API** powers the optional local online mode. The public demo uses built-in answers and calculations.
 
-## Log
+## Decisions and checks
 
-| Step | What the agent did | How it was checked | Result |
-|---|---|---|---|
-| 1 | Suggested ideas, then built a first question-and-answer tax checker with a test panel | Ten test cases worked out by hand before the page was written | Landing page, menu, checker, calculator, filing guide and records |
-| 2 | Early draft treated the 0% rate as applying to small traders | Research showed sole traders pay personal income tax | Entity type became the first question |
-| 3 | Filing dates and the 1% presumptive tax were added from research | Dates, penalty and presumptive tax were checked against news reports and official statements. A Kwara-specific extension claim could not be confirmed and was left out | Dates and presumptive tax added |
-| 4 | Version 3 added records, trades, Tax ID guide, chat guide, rent relief and an optional online chat | Rent relief (20% of rent, capped at ₦500,000) checked against published sources. The ₦6m profit with ₦1m rent case gives ₦834,000, matching a published example | Rent relief confirmed |
-| 5 | Audit of version 3 found professional services were ignored for companies, a test had been changed to expect the wrong answer, and the ₦50m / ₦100m conflict had been collapsed | Compared with section 202 of the Nigeria Tax Act and section 147 of the Administration Act as reported by several sources | Fixed: professional services excluded, uncertain band restored, 17 tests |
+I caught a dark theme that persisted after reload, hidden navigation, oversized logos and weak hover feedback. I asked for light mode on each load, visible navigation and highlighted controls. The final design links to public institutions by name.
 
-## Fill in by hand
+The early checker treated some sole traders like companies. The revised flow asks for business structure first. The initial work included ten hand-worked cases. The current test panel contains 17 cases. A proposed Kwara deadline extension was left out because it could not be verified.
 
-- [12:43:07] The time you started building at the venue
-- [Asked ChatGPT to improve the interface, accessibility, responsive navigation, animated illustrations, invoice-style records, tax FAQs and chatbot integration. It wrote the corresponding HTML, CSS, JavaScript and optional Python backend.] Which parts ChatGPT wrote, and what you asked it
-- [I identified incorrect default dark mode, hidden navigation, oversized institution logos and missing button hover highlights. I instructed ChatGPT to correct these issues, enforce light mode by default, keep navigation visible, resize and centre the logos, and add interactive button highlights.] Bugs you found yourself and how you fixed them
+An early audit recommended a blanket exclusion for professional services. A later comparison found different wording in the two copies of the Tax Act linked in the [README](README.md). The checker now flags cases where that difference changes the answer. A VAT exclusion alone does not settle company income tax.
+
+## Regression checks performed with ChatGPT
+
+| Sample input | Expected behaviour |
+| --- | --- |
+| ₦6 million annual profit and ₦1 million eligible rent as a sole trader | Deduct ₦200,000 and estimate ₦834,000 before other reliefs or credits. |
+| Trading company with ₦80 million turnover, ₦20 million assets and ₦6 million taxable profit | Show alternative estimates of ₦0 and ₦1.8 million and refer to NRS. |
+| Consulting company with ₦30 million sales and ₦5 million assets | Show the disagreement over company status and evaluate VAT separately. |
+| Small company question with ₦150 million turnover | Use the submitted sales figure instead of the ₦80 million FAQ example. |
+| Newly incorporated company asking when to file | Explain the earlier of the two first-return deadlines. |
+| Loss of ₦2 million | Distinguish a loss from positive taxable income and explain filing separately. |
+| Trader with ₦5 million in sales | Ask for business structure and the missing figures before estimating tax. |
+
+These checks use fictional data. The built-in chat matches topics and can misunderstand unfamiliar phrasing. The optional online mode needs separate testing with a live API key.

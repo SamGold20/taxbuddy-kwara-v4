@@ -1,6 +1,24 @@
-# TaxBuddy Kwara · Hackathon prototype
+# TaxBuddy Kwara
 
-https://samgold20.github.io/taxbuddy-kwara-v4/
+**Kwara AI Summit 2.0 · GOVERN · Hackathon prototype**
+
+[Open the demo](https://samgold20.github.io/taxbuddy-kwara-v4/) · [See the AI development notes](AI-NOTES.md)
+
+A trader in Kwara may know the day’s sales without knowing which expenses count, which tax applies or when to file. TaxBuddy walks small business owners through the questions in plain English. It estimates tax, explains uncertainties and gives users a filing checklist.
+
+## Try a fictional business
+
+1. Choose **Check my tax** and select a sole trader who does not provide professional services.
+2. Enter ₦10 million in yearly sales, ₦6 million in profit and ₦1 million in eligible home rent. Enter digits in the form.
+3. Check the ₦200,000 rent deduction and ₦834,000 estimate before other deductions or credits. Open the filing guide to review the next steps.
+
+Use fictional data for demonstrations. The website cannot file a return or issue an official assessment.
+
+## Why some estimates need confirmation
+
+The [National Assembly copy of the Nigeria Tax Act](https://www.nass.gov.ng/documents/download/11249#page=129) gives a ₦100 million annual turnover ceiling. The [LIRS-hosted copy](https://lirs.gov.ng/assets/docs/Gazette%20-%20NIGERIA%20TAX%20ACT%2C%202025.pdf#page=126) gives ₦50 million and excludes professional services. Both cap fixed assets at ₦250 million. The checker shows both illustrations when the difference affects the result. Ask NRS to confirm which applies before filing.
+
+VAT is a separate test. At exactly ₦250 million in fixed assets, the [National Assembly](https://nass.gov.ng/documents/download/11250#page=76) and [NRS](https://www.nrs.gov.ng/uploads/NIGERIA_TAX_ADMINISTRATION_ACT_2025_8c945071a7.pdf#page=73) copies of the Administration Act differ. The guide flags this boundary.
 
 ## Try it locally
 
@@ -26,7 +44,9 @@ Every reload starts in light mode. Dark mode lasts while navigating the current 
 
 Try two rows, 3 bags at ₦1,500 and 2 bars at ₦23.55. The total should be ₦4,547.10. Save as money in. Add ₦3,000 money out and check that profit shows ₦1,547.10. Try Use in calculator. Built-in test cases are in Learn.
 
-Learn and chat share 46 source-linked scenarios and app instructions in script.js. The company size check follows section 202 of the Nigeria Tax Act (₦50 million), excludes professional services, and shows both outcomes between ₦50 million and ₦100 million, where section 147 of the Administration Act uses a different figure. The VAT check flags the conflicting asset boundary. This is a preliminary estimate, not a return. Review rules, dates, penalties and conflicting thresholds with the relevant authorities before any public use. The guide cannot submit tax filings. Official bodies are linked by name only. No logos or emblems are used and no endorsement is implied.
+Learn and the built-in guide use the same 46 entries. Built-in tests check software behaviour. They cannot resolve differences between official documents.
+
+Review rules, dates, penalties and conflicting thresholds with the relevant authorities before any public use. The guide cannot submit tax filings. Official bodies are linked by name only. No logos or emblems are used and no endorsement is implied.
 
 ## AI agents and tools used
 
@@ -35,7 +55,7 @@ Learn and chat share 46 source-linked scenarios and app instructions in script.j
 I asked it to improve the user interface and accessibility, implement light and dark modes, animated illustrations, responsive navigation, adjustable text sizes, an invoice-style record keeper, an interactive filing guide, official resource links, and a chatbot with 46 researched FAQs and an optional OpenAI API backend, and to test the functionality across desktop and mobile layouts.
 - **OpenAI API (default model gpt-5-mini), through the optional local server:** powers the optional online chat only. It does not run on the hosted demo.
 
-Checks and fixes after the audit: professional services businesses are now excluded from the small company rate, the ₦50 million to ₦100 million company range shows both outcomes, tests were corrected to match the law, and official logos were replaced with text links. See AI-NOTES.md.
+The [development log](AI-NOTES.md) records the audit findings, corrections and fictional test cases.
 
 ## Open-source code and third-party assets
 
