@@ -1,5 +1,7 @@
 # TaxBuddy Kwara · Hackathon prototype
 
+https://samgold20.github.io/taxbuddy-kwara-v4/
+
 ## Try it locally
 
 Open index.html in a browser. Keep style.css and script.js beside it. The built-in chat guide recognises common topics and links to the relevant tools. No key is needed for that mode.
@@ -29,9 +31,9 @@ Learn and chat share 46 source-linked scenarios and app instructions in script.j
 ## AI agents and tools used
 
 - **Claude (Anthropic), claude.ai chat:** first working version (question flow, rules engine, test panel, landing page and menu), tax research and source checks, hand-worked test cases, and a code and rules audit of version 3.
-- **ChatGPT Plus (OpenAI):** further development of version 3. [Add exactly which parts, and what you asked it to do.]
+- **ChatGPT Plus (OpenAI):** further development of version 3. 
+I asked it to improve the user interface and accessibility, implement light and dark modes, animated illustrations, responsive navigation, adjustable text sizes, an invoice-style record keeper, an interactive filing guide, official resource links, and a chatbot with 46 researched FAQs and an optional OpenAI API backend, and to test the functionality across desktop and mobile layouts.
 - **OpenAI API (default model gpt-5-mini), through the optional local server:** powers the optional online chat only. It does not run on the hosted demo.
-- **Cline with OpenRouter:** [add if you used it, or delete this line.]
 
 Checks and fixes after the audit: professional services businesses are now excluded from the small company rate, the ₦50 million to ₦100 million company range shows both outcomes, tests were corrected to match the law, and official logos were replaced with text links. See AI-NOTES.md.
 
